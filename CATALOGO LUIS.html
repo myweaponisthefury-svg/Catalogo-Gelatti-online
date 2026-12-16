@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gelatti Premium - Catálogo de Pedidos</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            touch-action: manipulation;
+        }
+        
+        /* Animações */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        
+        /* Estilos específicos */
+        .flavor-card {
+            transition: all 0.2s;
+        }
+        .flavor-card:active {
+            transform: scale(0.95);
+        }
+
+        /* Classes para botões de categoria no grid */
+        .cat-btn-grid {
+            padding: 0.75rem 0.5rem;
+            font-size: 0.75rem;
+            line-height: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex justify-center">
+
+<div id="customerArea" class="w-full max-w-md bg-white min-h-screen shadow-2xl relative flex flex-col overflow-hidden">
+    
+    <!-- Header Cliente -->
+    <div class="bg-white p-4 shadow-md z-10 sticky top-0">
+        <div class="flex justify-between items-center mb-2 fade-in">
+            <div>
+                <h1 class="text-3xl font-extrabold text-pink-600">Gelatti Premium 🍦</h1>
+                <p class="text-xs text-gray-500 mt-1">Seu catálogo de pedidos rápido.</p>
+            </div>
+        </div>
+        
+        <!-- Categorias Grid -->
+        <div class="grid grid-cols-3 gap-2 mt-3 fade-in" style="animation-delay: 0.1s;">
+            <button onclick="filterCatalog('todos')" class="cat-btn cat-btn-grid active rounded-xl font-semibold bg-gray-800 text-white transition-colors shadow-lg">Todos</button>
+            <button onclick="filterCatalog('paleta')" class="cat-btn cat-btn-grid rounded-xl font-semibold bg-gray-200 text-gray-600 transition-colors">Paletas</button>
+            <button onclick="filterCatalog('skimo')" class="cat-btn cat-btn-grid rounded-xl font-semibold bg-gray-200 text-gray-600 transition-colors">Skimo</button>
+            <button onclick="filterCatalog('leite')" class="cat-btn cat-btn-grid rounded-xl font-semibold bg-gray-200 text-gray-600 transition-colors">Creme de Leite</button>
+            <button onclick="filterCatalog('fruta')" class="cat-btn cat-btn-grid rounded-xl font-semibold bg-gray-200 text-gray-600 transition-colors">Fruta</button>
+            <button onclick="filterCatalog('especial')" class="cat-btn cat-btn-grid rounded-xl font-semibold bg-gray-200 text-gray-600 transition-colors">Especiais</button>
+        </div>
+    </div>
+
+    <!-- Catálogo Grid -->
+    <div id="catalogGrid" class="flex-1 overflow-y-auto p-4 grid grid-cols-2 gap-3 content-start pb-24">
+        <!-- Items rendered via JS -->
+    </div>
+
+    <!-- Barra Flutuante Carrinho -->
+    <div id="customerCartBar" class="hidden absolute bottom-4 left-4 right-4 bg-gray-900 text-white p-4 rounded-2xl shadow-2xl flex justify-between items-center cursor-pointer transform transition-transform hover:scale-105 fade-in" onclick="openCustomerCart()">
+        <div class="flex items-center">
+            <div class="bg-yellow-400 text-gray-900 w-8 h-8 rounded-full flex items-center justify-center font-bold mr-3" id="cartCountBubble">0</div>
+            <div class="flex flex-col">
+                <span class="text-sm text-gray-300">Total estimado</span>
+                <span class="font-bold text-lg" id="cartTotalBubble">R$ 0,00</span>
+            </div>
+        </div>
+        <div class="flex items-center font-bold text-sm">
+            Ver Carrinho <i class="fas fa-chevron-right ml-2"></i>
+        </div>
+    </div>
+
+    <!-- Modal Carrinho Cliente -->
+    <div id="customerCartModal" class="hidden fixed inset-0 z-[70] bg-black/50 flex flex-col justify-end sm:justify-center p-0 sm:p-4">
+        <!-- CORRIGIDO: max-h aumentado para 95vh e estrutura ajustada para rolar todo o conteúdo do formulário -->
+        <div class="bg-white w-full sm:max-w-md sm:rounded-2xl rounded-t-2xl shadow-2xl max-h-[95vh] flex flex-col fade-in">
+            <!-- HEADER (FIXO) -->
+            <div class="p-4 border-b flex justify-between items-center bg-gray-50 rounded-t-2xl">
+                <h3 class="text-lg font-bold text-gray-800">Seu Pedido 🛒</h3>
+                <button onclick="closeCustomerCart()" class="text-gray-400 hover:text-gray-600"><i class="fas fa-times text-xl"></i></button>
+            </div>
+            
+            <!-- CORPO DO MODAL (SCROLLABLE) -->
+            <div class="flex-1 overflow-y-auto">
+
+                <!-- Lista de Itens do Carrinho -->
+                <div id="cartItemsContainer" class="p-4 space-y-3">
+                    <!-- Items do carrinho -->
+                </div>
+
+                <!-- Footer/Formulário de Checkout (Agora dentro da área de rolagem) -->
+                <div class="p-4 bg-gray-50 border-t space-y-3">
+                    <div class="flex justify-between text-lg font-bold text-gray-800">
+                        <span>Total:</span>
+                        <span id="cartFinalTotal">R$ 0,00</span>
+                    </div>
+                    
+                    <input type="text" id="orderCustomerName" placeholder="Seu Nome *" class="w-full p-3 border rounded-xl text-sm focus:ring-2 focus:ring-pink-500 outline-none">
+                    
+                    <!-- OPÇÕES DE ENTREGA: Praia ou Residencial -->
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="setDeliveryType('praia')" id="btnPraia" class="py-3 rounded-xl text-sm font-semibold bg-blue-600 text-white border border-blue-600 shadow-md">Entrega na Praia</button>
+                        <button onclick="setDeliveryType('residencial')" id="btnResidencial" class="py-3 rounded-xl text-sm font-semibold bg-white border border-gray-300 text-gray-600 shadow-sm">Entrega Residencial</button>
+                    </div>
+                    
+                    <!-- CAMPO DE ENDEREÇO/REFERÊNCIA (Opcional) -->
+                    <div id="deliveryAddressField">
+                        <textarea id="orderAddress" placeholder="Ponto de Referência ou Endereço (Opcional)..." class="w-full p-3 border rounded-xl text-sm h-16 resize-none focus:ring-2 focus:ring-pink-500 outline-none"></textarea>
+                        
+                        <!-- INSTRUÇÃO ADICIONADA PARA O COMPARTILHAMENTO DE LOCALIZAÇÃO VIA WHATSAPP -->
+                        <p class="text-xs text-center text-gray-500 mt-1 p-2 bg-yellow-50 rounded-xl font-semibold">
+                            <i class="fas fa-map-marker-alt text-yellow-600 mr-1"></i>
+                            *Atenção:* Após enviar o pedido, por favor, *compartilhe sua localização atual via WhatsApp* para garantirmos a entrega exata!
+                        </p>
+                    </div>
+
+                    <!-- CAMPO: FORMA DE PAGAMENTO -->
+                    <div class="mt-4 border-t pt-3">
+                        <p class="font-semibold text-gray-700 mb-2">Forma de Pagamento:</p>
+                        <div class="grid grid-cols-2 gap-2 text-sm">
+                            <label class="flex items-center p-3 bg-white rounded-xl shadow-sm border cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="paymentMethod" value="Pix" checked class="form-radio text-pink-600 h-4 w-4">
+                                <span class="ml-2 font-medium text-gray-800">Pix</span>
+                            </label>
+                            <label class="flex items-center p-3 bg-white rounded-xl shadow-sm border cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="paymentMethod" value="Cartão (Débito)" class="form-radio text-pink-600 h-4 w-4">
+                                <span class="ml-2 font-medium text-gray-800">Cartão (Débito)</span>
+                            </label>
+                            <label class="flex items-center p-3 bg-white rounded-xl shadow-sm border cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="paymentMethod" value="Cartão (Crédito)" class="form-radio text-pink-600 h-4 w-4">
+                                <span class="ml-2 font-medium text-gray-800">Cartão (Crédito)</span>
+                            </label>
+                            <label class="flex items-center p-3 bg-white rounded-xl shadow-sm border cursor-pointer hover:bg-gray-100">
+                                <input type="radio" name="paymentMethod" value="Dinheiro" class="form-radio text-pink-600 h-4 w-4">
+                                <span class="ml-2 font-medium text-gray-800">Dinheiro</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- INSTRUÇÃO SOBRE LOCALIZAÇÃO -->
+                    <p class="text-center text-sm font-semibold text-red-700 p-2 border border-red-300 bg-red-100 rounded-xl">
+                        <i class="fas fa-exclamation-triangle mr-1"></i>
+                        Atenção: Você será redirecionado para o WhatsApp. Envie sua *LOCALIZAÇÃO ATUAL* na conversa!
+                    </p>
+
+                    <button onclick="submitOrder()" class="w-full py-4 bg-green-600 text-white font-bold rounded-xl shadow-lg hover:bg-green-700 active:scale-95 transition-transform flex justify-center items-center">
+                        <span>Enviar Pedido (WhatsApp)</span>
+                        <i class="fab fa-whatsapp ml-2 text-xl"></i>
+                    </button>
+                    <p class="text-center text-[10px] text-gray-400">Seu pedido será enviado diretamente para a loja.</p>
+                </div>
+            </div>
+            <!-- FIM CORPO DO MODAL (SCROLLABLE) -->
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- FUNÇÕES UTILITÁRIAS ---
+    const formatCurrency = (value) => `R$ ${value.toFixed(2).replace('.', ',')}`;
+    
+    // Função utilitária para obter o valor do radio button selecionado
+    const getSelectedPaymentMethod = () => {
+        const selected = document.querySelector('input[name="paymentMethod"]:checked');
+        return selected ? selected.value : 'Não Informado';
+    };
+
+
+    // --- DADOS DO CARDÁPIO (Preços e Nomes Ajustados) ---
+    const CATEGORIES = {
+        'paleta': { name: 'Paleta Mexicana', price: 23.00, stockId: 'paleta', color: 'bg-purple-100 text-purple-800' },
+        'skimo': { name: 'Skimo', price: 18.00, stockId: 'skimo', color: 'bg-orange-100 text-orange-800' },
+        'leite': { name: 'Picolé Creme de Leite', price: 14.00, stockId: 'creme', color: 'bg-blue-100 text-blue-800' }, 
+        'fruta': { name: 'Picolé Fruta', price: 12.00, stockId: 'fruta', color: 'bg-green-100 text-green-800' },
+        'especial': { name: 'Especiais', price: 16.00, stockId: 'especial', color: 'bg-red-100 text-red-800' }
+    };
+
+    const PRODUCTS = [
+        // Paletas (R$ 23)
+        { id: 'p_creme_trufado', cat: 'paleta', name: 'Creme Trufado', img: '🍦' },
+        { id: 'p_acai_leite', cat: 'paleta', name: 'Açaí c/ Leite Cond.', img: '🟣' },
+        { id: 'p_banana', cat: 'paleta', name: 'Banana c/ Nutella', img: '🍌' },
+        { id: 'p_morango_leite', cat: 'paleta', name: 'Morango c/ Leite Cond.', img: '🍓' },
+        { id: 'p_rafaello', cat: 'paleta', name: 'Delicato (Rafaello)', img: '🥥' },
+        { id: 'p_ferrero', cat: 'paleta', name: 'Intense (Ferrero)', img: '🍫' },
+        { id: 'p_oreo', cat: 'paleta', name: 'Cookies (Oreo)', img: '🍪' },
+
+        // Skimo (R$ 18)
+        { id: 's_caramelo', cat: 'skimo', name: 'Skimo Caramelo', img: '🍮' },
+        { id: 's_vanilla', cat: 'skimo', name: 'Skimo Vanilla', img: '🍦' },
+        { id: 's_choc_branco', cat: 'skimo', name: 'Skimo Choc. Branco', img: '🤍' },
+        { id: 's_brigadeiro', cat: 'skimo', name: 'Skimo de Brigadeiro', img: '🍫' },
+        { id: 's_doce_leite', cat: 'skimo', name: 'Skimo Doce de Leite', img: '🍯' }, 
+
+        // Creme de Leite (R$ 14) - Antigo Ao Leite
+        { id: 'l_coco', cat: 'leite', name: 'Coco', img: '🥥' },
+        { id: 'l_belga', cat: 'leite', name: 'Belga', img: '🍫' },
+        { id: 'l_doce_leite', cat: 'leite', name: 'Doce de Leite', img: '🍮' }, 
+        
+        // Fruta (R$ 12)
+        { id: 'f_morango', cat: 'fruta', name: 'Morango', img: '🍓' },
+        { id: 'f_limao', cat: 'fruta', name: 'Limão', img: '🍋' },
+        { id: 'f_uva', cat: 'fruta', name: 'Uva', img: '🍇' },
+        { id: 'f_abacaxi', cat: 'fruta', name: 'Abacaxi', img: '🍍' },
+
+        // Especiais (R$ 16)
+        // O item 'e_frutas_verm' foi atualizado para remover '70%' do nome
+        { id: 'e_frutas_verm', cat: 'especial', name: 'Frutas Vermelhas', img: '🍒' }, 
+        { id: 'e_cacau_70', cat: 'especial', name: '70% Cacau', img: '⚫' }
+    ];
+
+    // Estado Local
+    let cart = {};
+    let deliveryType = 'praia'; // Novo estado: 'praia' ou 'residencial'
+    
+    // --- LÓGICA DE UI: CATÁLOGO & CARRINHO ---
+
+    window.filterCatalog = (filter) => {
+        // Atualiza a aparência dos botões de filtro
+        document.querySelectorAll('.cat-btn').forEach(b => {
+            b.classList.remove('bg-gray-800', 'text-white', 'shadow-lg');
+            b.classList.add('bg-gray-200', 'text-gray-600');
+        });
+        const clickedButton = event.target;
+        clickedButton.classList.remove('bg-gray-200', 'text-gray-600');
+        clickedButton.classList.add('bg-gray-800', 'text-white', 'shadow-lg');
+        
+        renderCatalog(filter);
+    };
+
+    function renderCatalog(filter = 'todos') {
+        const grid = document.getElementById('catalogGrid');
+        grid.innerHTML = '';
+
+        const filtered = filter === 'todos' ? PRODUCTS : PRODUCTS.filter(p => p.cat === filter);
+
+        filtered.forEach(p => {
+            const catInfo = CATEGORIES[p.cat];
+            const qty = cart[p.id] || 0;
+            
+            grid.innerHTML += `
+                <div class="flavor-card bg-white p-3 rounded-2xl shadow-md border border-gray-100 flex flex-col justify-between h-40 relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-16 h-16 rounded-full ${catInfo.color} opacity-20"></div>
+                    
+                    <div>
+                        <div class="text-2xl mb-1">${p.img}</div>
+                        <h4 class="font-bold text-gray-800 leading-tight text-sm">${p.name}</h4>
+                        <p class="text-xs text-gray-500 mt-1">${catInfo.name}</p>
+                    </div>
+
+                    <div class="flex justify-between items-end mt-2">
+                        <span class="font-bold text-pink-600">${formatCurrency(catInfo.price)}</span>
+                        
+                        ${qty === 0 ? 
+                            `<button onclick="addToCart('${p.id}')" class="w-8 h-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-pink-500 hover:text-white transition-colors">
+                                <i class="fas fa-plus text-xs"></i>
+                            </button>` :
+                            `<div class="flex items-center bg-gray-100 rounded-full px-1 py-0.5">
+                                <button onclick="removeFromCart('${p.id}')" class="text-base w-6 text-center text-gray-600 font-bold active:scale-90 transition-transform">-</button>
+                                <span class="text-sm font-bold mx-1">${qty}</span>
+                                <button onclick="addToCart('${p.id}')" class="text-base w-6 text-center text-gray-600 font-bold active:scale-90 transition-transform">+</button>
+                            </div>`
+                        }
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    window.addToCart = (id) => {
+        cart[id] = (cart[id] || 0) + 1;
+        updateCartBar();
+        // Redraw current filter view for instant quantity update
+        const currentFilter = document.querySelector('.cat-btn.bg-gray-800').getAttribute('onclick').match(/'(.*)'/)[1];
+        renderCatalog(currentFilter);
+    };
+
+    window.removeFromCart = (id) => {
+        if (cart[id] > 0) cart[id]--;
+        if (cart[id] === 0) delete cart[id];
+        updateCartBar();
+        // Redraw current filter view for instant quantity update
+        const currentFilter = document.querySelector('.cat-btn.bg-gray-800').getAttribute('onclick').match(/'(.*)'/)[1];
+        renderCatalog(currentFilter);
+    };
+
+    function updateCartBar() {
+        const totalItems = Object.values(cart).reduce((a, b) => a + b, 0);
+        
+        let totalValue = 0;
+        for (const [id, qty] of Object.entries(cart)) {
+            const product = PRODUCTS.find(p => p.id === id);
+            if (product) totalValue += CATEGORIES[product.cat].price * qty;
+        }
+
+        const bar = document.getElementById('customerCartBar');
+        document.getElementById('cartCountBubble').innerText = totalItems;
+        document.getElementById('cartTotalBubble').innerText = formatCurrency(totalValue);
+
+        if (totalItems > 0) {
+            bar.classList.remove('hidden');
+            bar.classList.add('flex');
+        } else {
+            bar.classList.add('hidden');
+        }
+    }
+
+    window.openCustomerCart = () => {
+        document.getElementById('customerCartModal').classList.remove('hidden');
+        renderCartItems();
+    };
+
+    window.closeCustomerCart = () => {
+        document.getElementById('customerCartModal').classList.add('hidden');
+    };
+
+    // Nova função para definir o tipo de entrega
+    window.setDeliveryType = (type) => {
+        deliveryType = type;
+        const btnP = document.getElementById('btnPraia');
+        const btnR = document.getElementById('btnResidencial');
+        
+        // Função para aplicar estilos de botão ativo/inativo
+        const setActive = (btn) => {
+            btn.classList.replace('bg-white', 'bg-blue-600');
+            btn.classList.replace('text-gray-600', 'text-white');
+            btn.classList.replace('border-gray-300', 'border-blue-600');
+            btn.classList.add('shadow-md');
+        };
+
+        const setInactive = (btn) => {
+            btn.classList.replace('bg-blue-600', 'bg-white');
+            btn.classList.replace('text-white', 'text-gray-600');
+            btn.classList.replace('border-blue-600', 'border-gray-300');
+            btn.classList.remove('shadow-md');
+        };
+        
+        if (type === 'praia') {
+            setActive(btnP);
+            setInactive(btnR);
+        } else { // 'residencial'
+            setActive(btnR);
+            setInactive(btnP);
+        }
+    };
+    
+    // Inicializa a opção como Entrega na Praia
+    document.addEventListener('DOMContentLoaded', () => {
+        setDeliveryType('praia');
+    });
+
+    function renderCartItems() {
+        const container = document.getElementById('cartItemsContainer');
+        container.innerHTML = '';
+        let total = 0;
+
+        // Lista de itens no carrinho
+        for (const [id, qty] of Object.entries(cart)) {
+            const p = PRODUCTS.find(prod => prod.id === id);
+            if (!p) continue;
+            const price = CATEGORIES[p.cat].price;
+            const subtotal = price * qty;
+            total += subtotal;
+
+            container.innerHTML += `
+                <div class="flex justify-between items-center bg-gray-50 p-3 rounded-lg border border-gray-100">
+                    <div class="flex items-center">
+                        <span class="text-xl mr-3">${p.img}</span>
+                        <div>
+                            <p class="font-bold text-sm text-gray-800">${p.name}</p>
+                            <p class="text-xs text-gray-500">${qty}x ${formatCurrency(price)}</p>
+                        </div>
+                    </div>
+                    <span class="font-bold text-gray-700">${formatCurrency(subtotal)}</span>
+                </div>
+            `;
+        }
+        
+        if (Object.keys(cart).length === 0) {
+            container.innerHTML = '<p class="text-center text-gray-400 mt-8">Seu carrinho está vazio.</p>';
+        }
+
+        document.getElementById('cartFinalTotal').innerText = formatCurrency(total);
+    }
+
+    window.submitOrder = async () => {
+        const name = document.getElementById('orderCustomerName').value.trim();
+        // O endereço/referência agora é opcional
+        const referenceAddress = document.getElementById('orderAddress').value.trim(); 
+        const totalItems = Object.values(cart).reduce((a, b) => a + b, 0);
+        const paymentMethod = getSelectedPaymentMethod();
+        
+        if (totalItems === 0) return alert('Seu carrinho está vazio. Adicione um produto antes de finalizar.');
+        if (!name) return alert('Por favor, digite seu nome.');
+        
+        const finalTotal = parseFloat(document.getElementById('cartFinalTotal').innerText.replace('R$ ', '').replace(',', '.'));
+
+        // 1. WhatsApp Link Construction
+        let msg = `*Pedido Gelatti Premium*\n\n`;
+        msg += `*Cliente:* ${name}\n`;
+        
+        // Define a etiqueta de entrega com base no estado
+        let deliveryLabel = '';
+        if (deliveryType === 'praia') {
+            deliveryLabel = 'Entrega na Praia';
+        } else if (deliveryType === 'residencial') {
+            deliveryLabel = 'Entrega Residencial';
+        }
+        
+        msg += `*Tipo de Entrega:* ${deliveryLabel}\n`;
+        
+        // Adicionar Ponto de Referência se fornecido (agora opcional)
+        if (referenceAddress) { 
+            msg += `*Ponto de Ref. / Endereço:* ${referenceAddress}\n`;
+        }
+        
+        msg += `*Pagamento:* ${paymentMethod}\n`; 
+        msg += `*ATENÇÃO:* Por favor, compartilhe sua localização atual no chat para agilizar!\n`; // Reforço do lembrete
+        msg += `--------------------------\n\n`;
+        
+        // Adiciona itens
+        for (const [id, qty] of Object.entries(cart)) {
+            const p = PRODUCTS.find(prod => prod.id === id);
+            const catInfo = CATEGORIES[p.cat];
+            msg += `${qty}x ${p.name} (${catInfo.name}) - ${formatCurrency(catInfo.price * qty)}\n`;
+        }
+        
+        msg += `\n--------------------------\n`;
+        msg += `*Total Final: ${formatCurrency(finalTotal)}*`;
+
+        // 2. Abre o WhatsApp
+        const whatsappNumber = '5551983113474'; 
+        const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(msg)}`;
+        
+        window.open(url, '_blank');
+
+        // Limpa e fecha
+        cart = {};
+        updateCartBar();
+        closeCustomerCart();
+        console.log(`Pedido de ${name} enviado com sucesso! Aguarde a confirmação no WhatsApp.`);
+    };
+
+    // Inicializa o catálogo ao carregar a página
+    window.onload = () => {
+        renderCatalog();
+        updateCartBar();
+    };
+
+</script>
+</body>
+</html>
